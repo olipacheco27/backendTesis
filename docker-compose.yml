@@ -1,0 +1,51 @@
+services:
+  user-service-db:
+    image: postgres:15
+    container_name: postgres_server_swapspot
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      POSTGRES_DB: users_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d
+    networks:
+      - swapspot_network
+
+  user-service:
+    build:
+      context: ./user-service
+    container_name: user_service
+    depends_on:
+      - user-service-db
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    networks:
+      - swapspot_network
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - user-service
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      USERS_SERVICE_URI: "http://user-service:8081"
+    networks:
+      - swapspot_network
+
+volumes:
+  postgres_data:
+
+networks:
+  swapspot_network:
+    external: true
